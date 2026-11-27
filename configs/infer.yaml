@@ -1,0 +1,26 @@
+# Offline diarization + transcription Pipeline Config
+# Turns a finished multi-speaker recording (e.g. a doctor-patient consultation)
+# into a speaker-attributed transcript. Deployment pipeline strictly
+
+model: checkpoints/phase_c/best
+
+language: kk
+task: transcribe
+timestamps: false
+max_audio_seconds: 30
+
+diarization:
+  pipeline: pyannote/speaker-diarization-3.1
+  num_speakers: 2 # doctor + patient
+  min_speakers: null
+  max_speakers: null
+  merge_gap_seconds: 0.5 # merge adjacent same-speaker turns under this gap
+
+decoding:
+  num_beams: 1                       # greedy (same as eval)
+  do_sample: false
+  per_device_eval_batch_size: 16
+  generation_max_length: 225
+
+output_dir: results/transcripts # <stem>.json + <stem>.txt per recording
+speaker_names: null             # optional map, e.g. {SPEAKER_00: doctor, SPEAKER_01: patient}

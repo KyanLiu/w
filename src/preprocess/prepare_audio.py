@@ -32,13 +32,12 @@ def _convert_audio_file(src: str, dst: str, audio_bytes: bytes | None = None) ->
         tmp = dst + ".tmp"
 
         if audio_bytes is not None:
-            # Already 16 kHz mono PCM-16 WAV bytes -> write as-is, atomically.
-            with open(tmp, "wb") as fh:
-                fh.write(audio_bytes)
-            Path(tmp).replace(dst)
-            return (key, None)
+            # Decode embedded WAV bytes from memory (handles PCM-16 OR FLOAT)
+            import io
+            audio, sr = sf.read(io.BytesIO(audio_bytes), always_2d=True)
+        else:
+            audio, sr = sf.read(src, always_2d=True)
 
-        audio, sr = sf.read(src, always_2d=True)
         audio = audio.mean(axis=1)  # downmix to mono
         if sr != TARGET_SAMPLE_RATE:
             import soxr
@@ -49,6 +48,31 @@ def _convert_audio_file(src: str, dst: str, audio_bytes: bytes | None = None) ->
         return (key, None)
     except Exception as e:
         return (key, f"{type(e).__name__}: {e}")
+
+
+def to_wav16k(src: str, dst: str) -> None:
+    """
+    Convert an arbitrary-format source audio file to a 16 kHz mono PCM-16 WAV at `dst`, reusing the exact conversion core used for the training/eval corpora. Raises RuntimeError on failure.
+    """
+    _, err = _convert_audio_file(src, dst)
+    if err is not None:
+        raise RuntimeError(f"failed to convert {src} -> {dst}: {err}")
+
+
+def load_wav_mono16k(path: str):
+    """
+    Read a pre-converted WAV into a mono float32 numpy array, asserting it is at
+    TARGET_SAMPLE_RATE (16 kHz). Raises RuntimeError on a sample-rate mismatch.
+    """
+    import soundfile as sf
+
+    audio, sr = sf.read(path, dtype="float32", always_2d=True)
+    if sr != TARGET_SAMPLE_RATE:
+        raise RuntimeError(
+            f"{path}: sample rate {sr} != expected {TARGET_SAMPLE_RATE} "
+            "(audio must be pre-converted to 16k)"
+        )
+    return audio.mean(axis=1)  # downmix to mono
 
 
 def _convert_job(job: tuple) -> tuple[str, str | None]:

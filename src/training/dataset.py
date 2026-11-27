@@ -9,9 +9,9 @@ import argparse
 from typing import Any
 
 import numpy as np
-import soundfile as sf
 from datasets import load_dataset
 from transformers import WhisperProcessor
+from preprocess.prepare_audio import load_wav_mono16k
 from training.constants import (
     LANGUAGE,
     LANGUAGE_NAMES,
@@ -62,12 +62,7 @@ def build_dataset(
 
     def _load_audio(path: str) -> np.ndarray:
         """Read a WAV to a mono float32 array - assert it is at TARGET_SR"""
-        audio, sr = sf.read(path, dtype="float32", always_2d=True)
-        if sr != TARGET_SR:
-            raise RuntimeError(
-                f"{path}: sample rate {sr} != expected {TARGET_SR} (audio must be pre-converted to 16k)"
-            )
-        return audio.mean(axis=1)  # mono-channel
+        return load_wav_mono16k(path)
 
     def _prepare(batch: dict) -> dict:
         """Lazy per-batch transform: audio path -> log-Mel, text -> token ids"""
